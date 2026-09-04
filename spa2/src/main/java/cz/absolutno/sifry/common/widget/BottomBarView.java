@@ -2,6 +2,9 @@ package cz.absolutno.sifry.common.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.view.ContextThemeWrapper;
+import android.app.Activity;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -70,6 +73,16 @@ public final class BottomBarView extends View {
         this.entries = entries;
         flinger = new BottomBarFlinger(0, (entries == null ? 0 : entries.length - 1), def);
         index = def;
+        if (entries != null && (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            Context ctx = getContext();
+            while (ctx instanceof ContextThemeWrapper)
+                ctx = ((ContextThemeWrapper) ctx).getBaseContext();
+            if (ctx instanceof Activity) {
+                int ix = ((Activity) ctx).getIntent().getIntExtra("tabix", -1);
+                if (ix >= 0 && ix < entries.length)
+                    flinger.goTo(ix);
+            }
+        }
         setMinimumHeight(entries == null ? 0 : getResources().getDimensionPixelSize(R.dimen.butSize));
         requestLayout();
         invalidate();

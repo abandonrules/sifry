@@ -189,11 +189,16 @@ nyní můžete komponentu používat přímo.</p>
 
 
 <string name="tHelpNews"><![CDATA[
-<h1>Novinky ve verzi 2.3</h1>
-– Opravené nastavení jazyka aplikace
-– Drobné grafické opravy
+<h1>Novinky ve verzi 2.3.4</h1>
+– Do aplikace přenesen nový regexp engine; výrazně rychlejší a spolehlivější hledání v slovníku<br/>
+– Opravené pády a chyby paměti při hledání v slovníku<br/>
+– Pouze debug verze: aktivity lze otevírat přímo s předvolenou obrazovkou
 
 <h3>Starší verze</h3>
+
+<h5>Verze 2.3 (2018)</h5>
+– Opravené nastavení jazyka aplikace<br/>
+– Drobné grafické opravy
 
 <h5>Verze 2.2 (6.5.2018)</h5>
 – Minimální verze Androidu 4.0.1 (Ice Cream Sandwich)<br/>
