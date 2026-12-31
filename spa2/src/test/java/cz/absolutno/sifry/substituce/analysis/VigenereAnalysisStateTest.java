@@ -166,6 +166,22 @@ public final class VigenereAnalysisStateTest {
     }
 
     @Test
+    public void withKeyLengthKeepsLockedBlankSlot() {
+        VigenereAnalysisState st = new VigenereAnalysisState(CT, VigenereConvention.APLUSB1, 4,
+                slots(new KeySlotState(0, 'A', true), new KeySlotState(1, null, true),
+                        new KeySlotState(2), new KeySlotState(3)), null);
+        for (int length : new int[] {2, 4, 6}) {
+            VigenereAnalysisState resized = st.withKeyLength(length);
+            assertEquals(length, resized.getKeySlots().size());
+            assertEquals(1, resized.getKeySlot(1).getSlot());
+            assertTrue(resized.getKeySlot(1).isLocked());
+            assertFalse(resized.getKeySlot(1).hasKeyLetter());
+        }
+        assertEquals(4, st.getKeyLength());
+        assertTrue(st.getKeySlot(1).isLocked());
+    }
+
+    @Test
     public void constructorRejectsInvalidArguments() {
         List<KeySlotState> one = slots(new KeySlotState(0));
         assertThrows(IllegalArgumentException.class, () ->

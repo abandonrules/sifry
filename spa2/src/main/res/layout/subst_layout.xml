@@ -204,11 +204,17 @@
             android:layout_height="wrap_content"
             android:text="@string/tSDKasiskiPlain" />
 
-        <TextView
-            android:id="@+id/tvSDKasiskiPlain"
+        <HorizontalScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:typeface="monospace" />
+            android:layout_height="wrap_content">
+
+            <cz.absolutno.sifry.substituce.analysis.KasiskiPlainView
+                android:id="@+id/tvSDKasiskiPlain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:typeface="monospace" />
+
+        </HorizontalScrollView>
 
     </LinearLayout>
 

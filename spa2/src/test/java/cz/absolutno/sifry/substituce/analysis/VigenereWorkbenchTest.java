@@ -38,9 +38,10 @@ public final class VigenereWorkbenchTest {
 
     @Test
     public void unassignedSlotsLeavePlaintextUnchanged() {
-        VigenereWorkbench wb = new VigenereWorkbench("abc", VigenereConvention.APLUSB0, 3);
-        // Neutral 'A' (ordinal 0) is the identity for every convention.
-        assertEquals("ABC", wb.getPlaintext());
+        for (VigenereConvention convention : VigenereConvention.values()) {
+            VigenereWorkbench wb = new VigenereWorkbench("abc xyz!", convention, 3);
+            assertEquals(convention.name(), "ABC XYZ!", wb.getPlaintext());
+        }
     }
 
     @Test
@@ -146,6 +147,30 @@ public final class VigenereWorkbenchTest {
         assertEquals(1, shorter.getSelectedSlot());
         // The original is untouched.
         assertEquals(4, wb.getKeyLength());
+    }
+
+    @Test
+    public void withKeyLengthKeepsLockedBlankSlotAndSelection() {
+        VigenereWorkbench wb = new VigenereWorkbench(CT, CONV, 4);
+        wb.setSlotLetter(0, 'K');
+        wb.toggleLock(0);
+        wb.select(3);
+        wb.toggleLock(1);
+        for (int length : new int[] {2, 4, 6}) {
+            VigenereWorkbench resized = wb.withKeyLength(length);
+            assertEquals(length, resized.getSlots().size());
+            assertEquals(Math.min(3, length - 1), resized.getSelectedSlot());
+            assertTrue(resized.getSlot(0).isLocked());
+            assertEquals(Character.valueOf('K'), resized.getSlot(0).getKeyLetter());
+            assertTrue(resized.isChanged(0));
+            assertEquals(1, resized.getSlot(1).getSlot());
+            assertTrue(resized.getSlot(1).isLocked());
+            assertFalse(resized.getSlot(1).hasKeyLetter());
+            assertFalse(resized.isChanged(1));
+        }
+        assertEquals(4, wb.getKeyLength());
+        assertEquals(3, wb.getSelectedSlot());
+        assertTrue(wb.getSlot(1).isLocked());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package cz.absolutno.sifry.substituce.analysis;
 
 import android.content.Context;
+import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -264,6 +265,14 @@ public final class KeyWheelView extends LinearLayout {
                 frame = COLOR_SELECTED;
             root.setBackgroundColor(frame);
 
+            // Locking also draws a persistent marker on the letter itself (a
+            // grey underline), so selecting the slot later - which paints the
+            // blue frame over the whole cell - cannot cover the lock up.
+            if (state.isLocked())
+                letter.setPaintFlags(letter.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+            else
+                letter.setPaintFlags(letter.getPaintFlags() & ~Paint.UNDERLINE_TEXT_FLAG);
+
             // Spell the state out for screen readers: never rely on colour alone.
             List<String> states = new ArrayList<String>();
             if (key == null)
@@ -309,16 +318,18 @@ public final class KeyWheelView extends LinearLayout {
 
         @Override
         public boolean onScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY) {
-            // Screen Y grows downwards, so an upward swipe has a negative
-            // distanceY; map "up" to the next letter, "down" to the previous.
-            accumulated -= (int) distanceY;
-            while (accumulated <= -SWIPE_STEP_PX) {
-                accumulated += SWIPE_STEP_PX;
-                cell.stepBy(-1);
-            }
+            // GestureDetector reports distanceY as the previous Y minus the
+            // current Y, so dragging the finger UP yields a positive value and
+            // DOWN a negative one. Map "up" to the next letter and "down" to
+            // the previous, matching the visible up/down buttons.
+            accumulated += (int) distanceY;
             while (accumulated >= SWIPE_STEP_PX) {
                 accumulated -= SWIPE_STEP_PX;
                 cell.stepBy(+1);
+            }
+            while (accumulated <= -SWIPE_STEP_PX) {
+                accumulated += SWIPE_STEP_PX;
+                cell.stepBy(-1);
             }
             return true;
         }

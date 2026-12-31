@@ -2,6 +2,7 @@ package cz.absolutno.sifry.substituce.analysis;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.List;
 
@@ -65,6 +66,25 @@ public final class KasiskiAnalyzerTest {
         assertEquals(4, d.size());
         for (int x : d)
             assertEquals(6, x);
+    }
+
+    @Test
+    public void reportedPositionsAreReadOnly() {
+        List<KasiskiAnalyzer.RepeatedSequence> rs =
+                KasiskiAnalyzer.findRepeatedTrigrams(CT_REPEATED);
+        KasiskiAnalyzer.RepeatedSequence szu = find(rs, "SZU");
+        List<Integer> positions = szu.getPositions();
+        try {
+            positions.add(Integer.valueOf(999));
+            fail("getPositions() must not expose the mutable backing list");
+        } catch (UnsupportedOperationException expected) {
+            // Read-only view: expected.
+        }
+        // The analysis result must be unchanged even if a caller keeps the list.
+        assertEquals(2, szu.getPositions().size());
+        assertEquals(Integer.valueOf(0), szu.getPositions().get(0));
+        assertEquals(Integer.valueOf(6), szu.getPositions().get(1));
+        assertEquals(Integer.valueOf(6), szu.getDistances().get(0));
     }
 
     @Test

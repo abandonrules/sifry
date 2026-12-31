@@ -29,6 +29,7 @@ import cz.absolutno.sifry.common.activity.AbstractDFragment;
 import cz.absolutno.sifry.common.alphabet.Alphabet;
 import cz.absolutno.sifry.common.widget.FixedGridLayout;
 import cz.absolutno.sifry.substituce.analysis.KasiskiAnalyzer;
+import cz.absolutno.sifry.substituce.analysis.KasiskiPlainView;
 import cz.absolutno.sifry.substituce.analysis.KeyWheelView;
 import cz.absolutno.sifry.substituce.analysis.VigenereConvention;
 import cz.absolutno.sifry.substituce.analysis.VigenereWorkbench;
@@ -48,6 +49,9 @@ public final class SubstDFragment extends AbstractDFragment {
     /** How many Kasiski candidate lengths are offered in the dropdown. */
     private static final int MAX_CANDIDATES = 12;
 
+    /** Longest key length the workbench can express (also enforced on input). */
+    private static final int MAX_KEY_LENGTH = 64;
+
     /** Candidate key lengths currently listed, indexed by spinner position. */
     private int[] candidatePeriods = new int[0];
 
@@ -61,6 +65,7 @@ public final class SubstDFragment extends AbstractDFragment {
     /** Non-null only while the Kasiski analysis subtype is showing. */
     private VigenereWorkbench workbench;
     private KeyWheelView keyWheel;
+    private KasiskiPlainView plainView;
 
     /**
      * Set while programmatically moving the convention spinner, so the resulting
@@ -94,12 +99,20 @@ public final class SubstDFragment extends AbstractDFragment {
         // wired once here.
         keyWheel = v.findViewById(R.id.kvSDKasiski);
         keyWheel.setOnWorkbenchChanged(kasiskiChangedListener);
+        plainView = v.findViewById(R.id.tvSDKasiskiPlain);
+        plainView.setOnWorkbenchChanged(kasiskiChangedListener);
         ((Spinner) v.findViewById(R.id.spSDKasiskiKonv)).setOnItemSelectedListener(itemSelectedListener);
         ((Spinner) v.findViewById(R.id.spSDKasiskiKandidati)).setOnItemSelectedListener(itemSelectedListener);
         ((TextView) v.findViewById(R.id.etSDKasiskiDelka)).setOnEditorActionListener(editorActionListener);
 
-        if (savedInstanceState != null)
+        if (savedInstanceState != null) {
             savedTr = savedInstanceState.getIntArray(App.DATA);
+            // Instance state round-trips through onSaveInstanceState below, so an
+            // activity/fragment recreation gets the whole workbench back here.
+            // (loadData()/restoreWorkbench() covers the shared-prefs first-open.)
+            if (savedInstanceState.containsKey(App.SPEC))
+                restored = savedInstanceState;
+        }
 
         return v;
     }
@@ -162,10 +175,18 @@ public final class SubstDFragment extends AbstractDFragment {
     @SuppressWarnings("ConstantConditions")
     private void zpracuj() {
         if (adapter instanceof KasiskiAdapter) {
-            // Kasiski subtype: refresh the evidence list and (re)build the
-            // workbench from the current inputs.
-            adapter.setInput(((TextView) getView().findViewById(R.id.etSDSifra)).getText().toString());
-            buildWorkbench();
+            // Kasiski subtype: refresh the evidence list, then keep the key
+            // letters, locks and selection whenever only the input controls
+            // changed; rebuild from scratch only when the ciphertext changed.
+            String sifra = ((TextView) getView().findViewById(R.id.etSDSifra)).getText().toString();
+            adapter.setInput(sifra);
+            if (workbench != null && sifra.equals(workbench.getCiphertext())) {
+                int len = currentKeyLength();
+                applyWorkbench(len == workbench.getKeyLength() ? workbench
+                        : workbench.withKeyLength(len));
+            } else {
+                buildWorkbench();
+            }
             return;
         }
         if (adapter == null) {
@@ -216,7 +237,8 @@ public final class SubstDFragment extends AbstractDFragment {
         workbench = null;
         if (keyWheel != null)
             keyWheel.setWorkbench(null);
-        ((TextView) getView().findViewById(R.id.tvSDKasiskiPlain)).setText("");
+        if (plainView != null)
+            plainView.setWorkbench(null);
     }
 
     @SuppressWarnings("ConstantConditions")
@@ -262,10 +284,11 @@ public final class SubstDFragment extends AbstractDFragment {
     // VigenereWorkbench: they build the controller from the screen inputs, render
     // its plaintext and persist it. All cipher logic stays in the analysis package.
 
-    /** Re-renders the plaintext preview whenever the wheel changes the key. */
+    /** Re-renders the plaintext preview whenever the wheel or a boundary changes. */
     private final KeyWheelView.OnWorkbenchChanged kasiskiChangedListener = new KeyWheelView.OnWorkbenchChanged() {
         public void onWorkbenchChanged(VigenereWorkbench wb) {
-            ((TextView) getView().findViewById(R.id.tvSDKasiskiPlain)).setText(wb.getPlaintext());
+            if (plainView != null)
+                plainView.render();
         }
     };
 
@@ -289,12 +312,19 @@ public final class SubstDFragment extends AbstractDFragment {
     @SuppressWarnings("ConstantConditions")
     private void refreshCandidates(String ciphertext, int currentLen) {
         List<KasiskiAnalyzer.PeriodCandidate> candidates = KasiskiAnalyzer.candidatePeriods(ciphertext);
-        int count = Math.min(candidates.size(), MAX_CANDIDATES);
+        // Drop periods the wheel cannot express; selecting one would build more
+        // cells than currentKeyLength() ever allows (see MAX_KEY_LENGTH).
+        List<KasiskiAnalyzer.PeriodCandidate> supported =
+                new ArrayList<KasiskiAnalyzer.PeriodCandidate>();
+        for (KasiskiAnalyzer.PeriodCandidate c : candidates)
+            if (c.getPeriod() >= 1 && c.getPeriod() <= MAX_KEY_LENGTH)
+                supported.add(c);
+        int count = Math.min(supported.size(), MAX_CANDIDATES);
         candidatePeriods = new int[count];
         List<String> items = new ArrayList<String>(count);
         int select = -1;
         for (int i = 0; i < count; i++) {
-            KasiskiAnalyzer.PeriodCandidate c = candidates.get(i);
+            KasiskiAnalyzer.PeriodCandidate c = supported.get(i);
             candidatePeriods[i] = c.getPeriod();
             items.add(getString(R.string.patKasiskiKandidat, c.getPeriod(), c.getEvidence()));
             if (c.getPeriod() == currentLen)
@@ -318,12 +348,12 @@ public final class SubstDFragment extends AbstractDFragment {
         return candidatePeriods[position];
     }
 
-    /** Pushes a workbench into the wheel and refreshes the plaintext preview. */
+    /** Pushes a workbench into the wheel and the plaintext preview. */
     @SuppressWarnings("ConstantConditions")
     private void applyWorkbench(VigenereWorkbench wb) {
         workbench = wb;
         keyWheel.setWorkbench(wb);
-        ((TextView) getView().findViewById(R.id.tvSDKasiskiPlain)).setText(wb.getPlaintext());
+        plainView.setWorkbench(wb);
     }
 
     /** Reads the requested key length, defaulting to 1 and clamping to 1..64. */
@@ -335,7 +365,7 @@ public final class SubstDFragment extends AbstractDFragment {
         } catch (NumberFormatException e) {
             len = 1;
         }
-        return Math.max(1, Math.min(64, len));
+        return Math.max(1, Math.min(MAX_KEY_LENGTH, len));
     }
 
     /** Maps the convention spinner position onto the enum. */
@@ -361,11 +391,19 @@ public final class SubstDFragment extends AbstractDFragment {
     private void restoreWorkbench(Bundle d) {
         if (workbench == null)
             return;
-        int conv = d.getInt(KAS_CONV, workbench.getConvention().ordinal());
+        // Force the saved length first: the fresh workbench is built from the
+        // on-screen key-length field, which may still hold the default, so
+        // letters/locks below must not be silently truncated to its size.
+        int len = Math.max(1, Math.min(MAX_KEY_LENGTH,
+                d.getInt(KAS_LEN, workbench.getKeyLength())));
+        VigenereWorkbench wb = workbench;
+        if (len != wb.getKeyLength())
+            wb = wb.withKeyLength(len);
+        int conv = d.getInt(KAS_CONV, wb.getConvention().ordinal());
         suppressKasiskiEvents = true;
         ((Spinner) getView().findViewById(R.id.spSDKasiskiKonv)).setSelection(conv);
         suppressKasiskiEvents = false;
-        VigenereWorkbench wb = workbench.withConvention(conventionAt(conv));
+        wb = wb.withConvention(conventionAt(conv));
         String letters = d.getString(KAS_LETTERS);
         for (int i = 0; letters != null && i < letters.length() && i < wb.getKeyLength(); i++) {
             char c = letters.charAt(i);
@@ -499,6 +537,12 @@ public final class SubstDFragment extends AbstractDFragment {
     @SuppressWarnings("ConstantConditions")
     @Override
     public boolean saveData(Bundle data) {
+        return captureState(data);
+    }
+
+    /** Snaps the whole screen state into a bundle. The shared-prefs save path. */
+    @SuppressWarnings("ConstantConditions")
+    private boolean captureState(Bundle data) {
         String sifra = ((EditText) getView().findViewById(R.id.etSDSifra)).getText().toString();
         if (sifra.length() == 0)
             return false;
@@ -592,6 +636,13 @@ public final class SubstDFragment extends AbstractDFragment {
     public void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putIntArray(App.DATA, savedTr);
+        // The shared-prefs save path (saveData) is skipped on recreation, so the
+        // workbench fields must ride along in instance state or they are lost.
+        if (getView() != null) {
+            Bundle captured = new Bundle();
+            if (captureState(captured))
+                state.putAll(captured);
+        }
     }
 
     private final class KoefItem {

@@ -51,7 +51,8 @@ public final class KasiskiAnalyzer {
 
         RepeatedSequence(String sequence, List<Integer> positions) {
             this.sequence = sequence;
-            this.positions = positions;
+            this.positions = Collections.unmodifiableList(
+                    new ArrayList<Integer>(positions));
         }
 
         public String getSequence() {

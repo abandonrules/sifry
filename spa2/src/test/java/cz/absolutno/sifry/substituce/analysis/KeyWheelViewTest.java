@@ -4,6 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.drawable.ColorDrawable;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -47,6 +50,26 @@ public class KeyWheelViewTest {
         return (TextView) cell(wheel, slot).getChildAt(1);
     }
 
+    /**
+     * Draws a vertical gesture on the letter area of a cell, {@code dy} pixels
+     * in screen coordinates: negative moves the finger up, positive moves it
+     * down. The gesture lands on the letter (which does not consume touches) so
+     * the wheel's own GestureDetector receives the whole stream.
+     */
+    private static void swipeCell(LinearLayout cell, int dy) {
+        long downTime = SystemClock.uptimeMillis();
+        TextView letter = (TextView) cell.getChildAt(1);
+        int x = letter.getLeft() + letter.getWidth() / 2;
+        int y = letter.getTop() + letter.getHeight() / 2;
+        cell.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime,
+                MotionEvent.ACTION_DOWN, x, y, 0));
+        // A single move must exceed both the touch slop and SWIPE_STEP_PX.
+        cell.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime + 32,
+                MotionEvent.ACTION_MOVE, x, y + dy, 0));
+        cell.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime + 40,
+                MotionEvent.ACTION_UP, x, y + dy, 0));
+    }
+
     @Test
     public void rendersOneCellPerKeySlot() {
         assertEquals(3, wheel(3).getChildCount());
@@ -76,6 +99,42 @@ public class KeyWheelViewTest {
         Button down = (Button) cell(v, 0).getChildAt(2);
         down.performClick();
         assertEquals("Z", letter(v, 0).getText().toString());
+    }
+
+    @Test
+    public void upwardSwipeStepsTheLetterUp() {
+        KeyWheelView v = wheel(3);
+        swipeCell(cell(v, 1), -95 /* finger up */);
+        assertEquals("A", letter(v, 1).getText().toString());
+        swipeCell(cell(v, 1), -95);
+        swipeCell(cell(v, 1), -95);
+        // Blank revealed A on the first swipe, then +1 per swipe.
+        assertEquals("C", letter(v, 1).getText().toString());
+    }
+
+    @Test
+    public void downwardSwipeStepsTheLetterDown() {
+        KeyWheelView v = wheel(3);
+        swipeCell(cell(v, 0), +95 /* finger down */);
+        assertEquals("Z", letter(v, 0).getText().toString());
+        swipeCell(cell(v, 0), +95);
+        assertEquals("Y", letter(v, 0).getText().toString());
+    }
+
+    @Test
+    public void lockedMarkerSurvivesSelection() {
+        KeyWheelView v = wheel(2);
+        cell(v, 1).performClick();     // select the slot
+        cell(v, 1).performLongClick(); // then lock it
+        TextView l = letter(v, 1);
+        // The persistent lock marker (underlined letter) stays visible even
+        // though the blue selection frame now covers the whole cell.
+        assertTrue((l.getPaintFlags() & android.graphics.Paint.UNDERLINE_TEXT_FLAG) != 0);
+        // And the selection frame is drawn on top without replacing the lock.
+        assertEquals(0xFF1565C0, ((ColorDrawable) cell(v, 1).getBackground()).getColor());
+        String descr = cell(v, 1).getContentDescription().toString();
+        assertTrue(descr.contains("locked"));
+        assertTrue(descr.contains("selected"));
     }
 
     @Test

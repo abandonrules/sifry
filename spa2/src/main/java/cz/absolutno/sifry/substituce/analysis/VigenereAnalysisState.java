@@ -87,9 +87,11 @@ public final class VigenereAnalysisState {
         for (int s = 0; s < len; s++)
             reSlotted.add(new KeySlotState(s));
         for (KeySlotState ks : keySlots) {
-            if (ks.hasKeyLetter() && ks.getSlot() < len) {
+            if ((ks.hasKeyLetter() || ks.isLocked()) && ks.getSlot() < len) {
                 KeySlotState prev = reSlotted.get(ks.getSlot());
-                KeySlotState updated = prev.withKeyLetter(ks.getKeyLetter());
+                KeySlotState updated = prev;
+                if (ks.hasKeyLetter())
+                    updated = updated.withKeyLetter(ks.getKeyLetter());
                 if (ks.isLocked())
                     updated = updated.lockedCopy();
                 reSlotted.set(ks.getSlot(), updated);

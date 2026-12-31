@@ -29,14 +29,6 @@ import java.util.Set;
  */
 public final class VigenereWorkbench {
 
-    /**
-     * Key letter used for a slot the user has not assigned yet. 'A' has ordinal
-     * 0, which is the neutral element of every supported convention, so an
-     * unassigned slot leaves its ciphertext column unchanged in the derived
-     * plaintext instead of throwing.
-     */
-    private static final char NEUTRAL_KEY = 'A';
-
     /** Number of letters in the (English) alphabet; the key-wheel wraps at 26. */
     private static final int ALPHABET = 26;
 
@@ -187,10 +179,6 @@ public final class VigenereWorkbench {
         slots.set(slot, s.isLocked() ? s.unlockedCopy() : s.lockedCopy());
     }
 
-    /**
-     * Derives the full plaintext from the current key letters. Unassigned slots
-     * use the neutral key 'A'; non-letters pass through unchanged.
-     */
     public String getPlaintext() {
         return VigenereEngine.derivePlain(ciphertext, convention, keyWithNeutral());
     }
@@ -236,8 +224,9 @@ public final class VigenereWorkbench {
             throw new IllegalArgumentException("keyLength must be >= 1");
         VigenereWorkbench copy = new VigenereWorkbench(ciphertext, convention, len);
         for (KeySlotState s : slots) {
-            if (s.getSlot() < len && s.hasKeyLetter()) {
-                copy.setSlotLetter(s.getSlot(), s.getKeyLetter());
+            if (s.getSlot() < len && (s.hasKeyLetter() || s.isLocked())) {
+                if (s.hasKeyLetter())
+                    copy.setSlotLetter(s.getSlot(), s.getKeyLetter());
                 if (s.isLocked())
                     copy.toggleLock(s.getSlot());
             }
@@ -300,11 +289,11 @@ public final class VigenereWorkbench {
         return Collections.unmodifiableSet(boundaries);
     }
 
-    /** Builds the key string the engine expects, substituting 'A' for blanks. */
     private String keyWithNeutral() {
+        char neutralKey = (char) ('A' + convention.requiredKey(0, 0));
         StringBuilder sb = new StringBuilder(keyLength);
         for (KeySlotState s : slots)
-            sb.append(s.hasKeyLetter() ? s.getKeyLetter() : NEUTRAL_KEY);
+            sb.append(s.hasKeyLetter() ? s.getKeyLetter() : neutralKey);
         return sb.toString();
     }
 

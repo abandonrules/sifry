@@ -149,6 +149,7 @@ a tak nemůže být použito při aritmetických operacích.</p>
     <string name="patKasiskiKandidat">Délka %1$d — %2$d shodných vzdáleností</string>
     <string name="tSDKasiskiPlain">Náhled otevřeného textu</string>
     <string name="patKasiskiSlot">Pozice klíče %1$d, %2$s, %3$s</string>
+    <string name="patKasiskiBoundary">Hranice za pozicí %1$d otevřeného textu</string>
     <string name="cdKasiskiUp">Zvýšit pozici klíče %1$d</string>
     <string name="cdKasiskiDown">Snížit pozici klíče %1$d</string>
     <string name="cdKasiskiLock">Zamknout nebo odemknout pozici klíče %1$d</string>
